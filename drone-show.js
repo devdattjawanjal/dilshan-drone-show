@@ -278,7 +278,7 @@ function buildPortrait(){
       const lum=(.299*rgb[0]+.587*rgb[1]+.114*rgb[2])/255;
       const mean=(rgb[0]+rgb[1]+rgb[2])/3;
       const colour=rgb.map(v=>Math.round(clamp(mean+(v-mean)*1.16,0,255)));
-      drones.push({x:left+x*scale,y:top+y*scale,type:"skin",colour,L:lum,sp,rad:Math.max(1.5,sp*.34),photoX:x,photoY:y});
+      drones.push({x:left+x*scale,y:top+y*scale,type:"skin",colour,L:lum,sp,rad:Math.max(1.6,sp*.37),photoX:x,photoY:y});
     }
   }
   const face={x:left+minX*scale,y:top+minY*scale,w:bw*scale,h:bh*scale};
