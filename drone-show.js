@@ -474,17 +474,17 @@ function drawSky(){
 }
 function draw(t){
   drawSky();
-  // Reveal the complete original portrait during the main face formation.
-  // Keep it behind the drone lights so the real face is clearly recognizable.
+  drawDrones(t);
+  // During the portrait moment, show the original photo cleanly on top
+  // so the person's real face is not obscured by the drone-point pattern.
   if(photo&&portrait&&t>=8.3&&t<=19.3){
     const l=portrait.layout;
     ctx.save();
-    ctx.globalAlpha=.88;
+    ctx.globalAlpha=1;
     ctx.drawImage(photo,l.left,l.top,l.pw,l.ph);
     ctx.restore();
   }
   drawFireworks();
-  drawDrones(t);
   if(skyline)ctx.drawImage(skyline,0,0);
 }
 function frame(now){
