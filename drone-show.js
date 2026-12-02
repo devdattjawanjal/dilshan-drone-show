@@ -434,12 +434,12 @@ function phasePosition(d,t){
   if(t<2){return {...d.launch,alpha:.5*smooth((t-stagger*3.5)/.8),brightness:1};}
   if(t<7){const q=smoother(((t-2)/5-stagger)/(1-stagger)),g=globePosition(d,t);return {x:lerp(d.launch.x,g.x,q),y:lerp(d.launch.y,g.y,q),alpha:1,brightness:lerp(.6,g.brightness,q)};}
   if(t<9)return {...globePosition(d,t),alpha:1};
-  if(t<15){const q=smoother(((t-9)/6-stagger)/(1-stagger)),g=globePosition(d,t);return {x:lerp(g.x,d.x,q),y:lerp(g.y,d.y,q),alpha:1,brightness:lerp(g.brightness,1,q)};}
+  if(t<16.5){const q=smoother(((t-9)/7.5-stagger)/(1-stagger)),g=globePosition(d,t);return {x:lerp(g.x,d.x,q),y:lerp(g.y,d.y,q),alpha:1,brightness:lerp(g.brightness,1,q)};}
   // Hold the finished portrait on screen; do not send the drones away.
   return {x:d.x,y:d.y,alpha:1,brightness:1};
 }
 function aliveOffset(d,t){
-  if(t<15||t>26)return {x:0,y:0,scale:1};
+  if(t<16.5||t>27.5)return {x:0,y:0,scale:1};
   const l=portrait.layout,face=l.faceScreen,dx=(d.x-face.x-face.w/2)/(face.w/2);
   const breath=1+.007*Math.sin(TAU*t/4.8),lift=-.003*l.ph*Math.sin(TAU*t/4.8);
   if(d.type==="line"&&d.photoY!=null){
@@ -461,9 +461,9 @@ function drawDrones(t){
   // Breathing pivots around the lower centre of the face.
   for(const d of all){
     const p = d.type === "name"
-  ? {x:d.x, y:d.y, alpha:(t>=15 && t<=26)?1:0, brightness:1}
+  ? {x:d.x, y:d.y, alpha:(t>=16.5 && t<=27.5)?1:0, brightness:1}
   : phasePosition(d,t);let x=p.x,y=p.y,alpha=p.alpha;
-    if(t>=15&&t<=26&&d.type!=="name"){
+    if(t>=16.5&&t<=27.5&&d.type!=="name"){
       const o=aliveOffset(d,t),pivotX=face.x+face.w/2,pivotY=face.y+face.h;
       x=pivotX+(x-pivotX)*o.scale+o.x;y=pivotY+(y-pivotY)*o.scale+o.y+(o.lift||0);
       if(d.type==="skin"&&d.photoY!=null&&d.photoY/portrait.h>.1&&d.photoY/portrait.h<.5){
