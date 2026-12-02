@@ -451,7 +451,9 @@ function drawDrones(t){
   const all=drones.concat(nameDots()),l=portrait.layout,face=l.faceScreen;
   // Breathing pivots around the lower centre of the face.
   for(const d of all){
-    const p=phasePosition(d,t);let x=p.x,y=p.y,alpha=p.alpha;
+    const p = d.type === "name"
+  ? {x:d.x, y:d.y, alpha:(t>=8.3 && t<=19.3)?1:0, brightness:1}
+  : phasePosition(d,t);let x=p.x,y=p.y,alpha=p.alpha;
     if(t>=8.3&&t<=19.3&&d.type!=="name"){
       const o=aliveOffset(d,t),pivotX=face.x+face.w/2,pivotY=face.y+face.h;
       x=pivotX+(x-pivotX)*o.scale+o.x;y=pivotY+(y-pivotY)*o.scale+o.y+(o.lift||0);
