@@ -254,7 +254,18 @@ function buildPortrait(){
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask[y*w+x]){
     minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);count++;
   }
-  if(!count){mask.fill(1);minX=0;minY=0;maxX=w-1;maxY=h-1;}
+  if(!count){
+    // Never fall back to a full rectangular photo. Use a simple head-and-shoulders
+    // silhouette so a segmentation miss can never turn the whole image into a panel.
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const nx=(x-w*.5)/(w*.5),ny=y/h;
+      const head=((x-w*.5)/(w*.19))**2+((y-h*.23)/(h*.22))**2<=1;
+      const shoulderY=.48,bodyWidth=.18+.34*clamp((ny-shoulderY)/.42,0,1);
+      const body=ny>=shoulderY&&ny<=.99&&Math.abs(nx)<=bodyWidth;
+      if(head||body){mask[y*w+x]=1;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+    }
+    count=1;
+  }
   // Keep the original photo aspect ratio, but centre the actual subject silhouette.
   const bw=maxX-minX+1,bh=maxY-minY+1;
   const room=horizon-H*(W>H?.14:.11);
