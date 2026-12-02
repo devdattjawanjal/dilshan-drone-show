@@ -410,7 +410,7 @@ function spawnRocket(t){
 let nextRocket=0;
 function updateFireworks(dt,t){
   if(t>nextRocket){spawnRocket(t);nextRocket=t+rand(.9,2.2);}
-  if(t>6&&t<20&&Math.random()<dt*1.4){spawnRocket(t);if(Math.random()<.25)spawnRocket(t);}
+  if(t>7&&t<26&&Math.random()<dt*1.4){spawnRocket(t);if(Math.random()<.25)spawnRocket(t);}
   for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];r.age+=dt;if(r.age>=r.flight){if(!r.burst){burst(r.x,r.y1);r.burst=true;}rockets.splice(i,1);}}
   for(let i=fireworks.length-1;i>=0;i--){const f=fireworks[i];f.age+=dt;f.flash=Math.max(0,.6-f.age);for(const s of f.sparks){s.life+=dt;s.vx*=Math.exp(-s.drag*dt);s.vy=(s.vy+H*.09*dt)*Math.exp(-s.drag*dt);s.x+=s.vx*dt;s.y+=s.vy*dt;}f.sparks=f.sparks.filter(s=>s.life<s.max);if(!f.sparks.length&&f.age>.7)fireworks.splice(i,1);}
 }
@@ -431,15 +431,15 @@ function globePosition(d,t){
 }
 function phasePosition(d,t){
   const stagger=d.stagger;
-  if(t<1.2){return {...d.launch,alpha:.5*smooth((t-stagger*2.5)/.5),brightness:1};}
-  if(t<4){const q=smoother(((t-1.2)/(4-1.2)-stagger)/(1-stagger)),g=globePosition(d,t);return {x:lerp(d.launch.x,g.x,q),y:lerp(d.launch.y,g.y,q),alpha:1,brightness:lerp(.6,g.brightness,q)};}
-  if(t<4.8)return {...globePosition(d,t),alpha:1};
-  if(t<8.3){const q=smoother(((t-4.8)/3.5-stagger)/(1-stagger)),g=globePosition(d,t);return {x:lerp(g.x,d.x,q),y:lerp(g.y,d.y,q),alpha:1,brightness:lerp(g.brightness,1,q)};}
+  if(t<2){return {...d.launch,alpha:.5*smooth((t-stagger*3.5)/.8),brightness:1};}
+  if(t<7){const q=smoother(((t-2)/5-stagger)/(1-stagger)),g=globePosition(d,t);return {x:lerp(d.launch.x,g.x,q),y:lerp(d.launch.y,g.y,q),alpha:1,brightness:lerp(.6,g.brightness,q)};}
+  if(t<9)return {...globePosition(d,t),alpha:1};
+  if(t<15){const q=smoother(((t-9)/6-stagger)/(1-stagger)),g=globePosition(d,t);return {x:lerp(g.x,d.x,q),y:lerp(g.y,d.y,q),alpha:1,brightness:lerp(g.brightness,1,q)};}
   // Hold the finished portrait on screen; do not send the drones away.
   return {x:d.x,y:d.y,alpha:1,brightness:1};
 }
 function aliveOffset(d,t){
-  if(t<8.3||t>19.3)return {x:0,y:0,scale:1};
+  if(t<15||t>26)return {x:0,y:0,scale:1};
   const l=portrait.layout,face=l.faceScreen,dx=(d.x-face.x-face.w/2)/(face.w/2);
   const breath=1+.007*Math.sin(TAU*t/4.8),lift=-.003*l.ph*Math.sin(TAU*t/4.8);
   if(d.type==="line"&&d.photoY!=null){
@@ -461,9 +461,9 @@ function drawDrones(t){
   // Breathing pivots around the lower centre of the face.
   for(const d of all){
     const p = d.type === "name"
-  ? {x:d.x, y:d.y, alpha:(t>=8.3 && t<=19.3)?1:0, brightness:1}
+  ? {x:d.x, y:d.y, alpha:(t>=15 && t<=26)?1:0, brightness:1}
   : phasePosition(d,t);let x=p.x,y=p.y,alpha=p.alpha;
-    if(t>=8.3&&t<=19.3&&d.type!=="name"){
+    if(t>=15&&t<=26&&d.type!=="name"){
       const o=aliveOffset(d,t),pivotX=face.x+face.w/2,pivotY=face.y+face.h;
       x=pivotX+(x-pivotX)*o.scale+o.x;y=pivotY+(y-pivotY)*o.scale+o.y+(o.lift||0);
       if(d.type==="skin"&&d.photoY!=null&&d.photoY/portrait.h>.1&&d.photoY/portrait.h<.5){
@@ -525,7 +525,7 @@ function saveFrame(){
   const saved=fireworks,oldRockets=rockets;
   fireworks=[];rockets=[];
   // Render the requested held portrait with six freshly-created silent bursts.
-  const t=14;
+  const t=20;
   const points=[];
   for(let i=0;i<6;i++){const a=i*TAU/6-Math.PI/2;points.push({x:W/2+Math.cos(a)*Math.min(W,H)*.42,y:portrait.layout.top+portrait.layout.ph*.45+Math.sin(a)*Math.min(W,H)*.38});}
   for(const p of points)burst(p.x,p.y,t,false);
@@ -535,7 +535,7 @@ function saveFrame(){
   const link=document.createElement("a");link.download=safe+"-drone-show.png";link.href=canvas.toDataURL("image/png");link.click();
   fireworks=saved;rockets=oldRockets;showTime=oldTime;draw(oldTime);
 }
-function reveal(){if(photo){startTime=performance.now()-4.8*1000;}}
+function reveal(){if(photo){startTime=performance.now()-9*1000;}}
 function pointerActivity(){lastPointer=performance.now();controls.classList.remove("sleep");controls.classList.add("visible");}
 window.addEventListener("pointermove",pointerActivity,{passive:true});
 window.addEventListener("pointerdown",pointerActivity,{passive:true});
