@@ -491,6 +491,9 @@ function drawSky(){
 function draw(t){
   drawSky();
   drawDrones(t);
+  // Restore the original fireworks and skyline around the character-shaped drone portrait.
+  drawFireworks();
+  if(skyline)ctx.drawImage(skyline,0,0);
 }
 function frame(now){
   const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;
