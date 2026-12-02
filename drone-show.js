@@ -224,56 +224,31 @@ function vivid(rgb,L,isLine){
   return [Math.round(r*v*(isLine?1:1)),Math.round(g*v*(isLine?1:1)),Math.round(b*v*(isLine?1:1))].map((c,i)=>isLine?Math.round(c*.62+255*.3):c);
 }
 function buildPortrait(){
-  const a=analyse(photo);portrait=a;drones=[];
-  const nameH=name?Math.min(H*.06,W*.1):0,gap=name?H*.02:0,room=horizon-H*(W>H?.14:.11);
-  const skinArea=a.mask.reduce((s,v,i)=>s+(v&&(a.skin[i]||insideFace(i%a.w,Math.floor(i/a.w),a.face))?1:0),0);
-  const scale=Math.min(W*.9/a.w,(room-nameH-gap)/a.h);
-  const pw=a.w*scale,ph=a.h*scale;
-  let spare=room-ph-gap-nameH,top=W>H?spare-H*.04:spare*.45;top=Math.max(H*.025,top);
-  const left=(W-pw)/2, fontH=nameH, blockH=ph+gap+fontH;
-  const face=a.face;
-  const sp=Math.max(5,Math.sqrt(Math.max(1,skinArea*scale*scale)/(2400*.62*clamp(pw/900,.6,1))));
-  const rad=Math.max(1,Math.round(sp/scale*.4));
-  const spatial=new Map(),cell=sp*.62;
-  const add=(x,y,type,colour,L=1,extra={})=>{
-    const gx=Math.floor(x/cell),gy=Math.floor(y/cell);
-    for(let yy=gy-2;yy<=gy+2;yy++)for(let xx=gx-2;xx<=gx+2;xx++){const arr=spatial.get(xx+","+yy)||[];for(const d of arr)if(Math.hypot(d.x-x,d.y-y)<(type==="skin"?.62:.92)*sp)return;}
-    const d={x,y,type,colour,L,sp,rad,...extra};drones.push(d);const k=gx+","+gy;if(!spatial.has(k))spatial.set(k,[]);spatial.get(k).push(d);
-  };
-  const colourAt=(x,y)=>{const p=averagePatch(a,x,y,rad),L=(.299*p.rgb[0]+.587*p.rgb[1]+.114*p.rgb[2])/255;return {p,L};};
-  // Trace the subject boundary and sample colours slightly inside it.
-  const edgePts=[];
-  for(let y=1;y<a.h-1;y++)for(let x=1;x<a.w-1;x++){const i=y*a.w+x;if(!a.mask[i])continue;
-    if(!a.mask[i-1]||!a.mask[i+1]||!a.mask[i-a.w]||!a.mask[i+a.w])edgePts.push([x,y]);}
-  const edgeStep=Math.max(1,sp/scale*.92);
-  for(let i=0;i<edgePts.length;i+=Math.max(1,Math.floor(edgeStep))){const [x,y]=edgePts[i];let cx=x-face.cx,cy=y-face.cy,len=Math.hypot(cx,cy)||1;
-    const ix=clamp(x-cx/len*rad*2.2,0,a.w-1),iy=clamp(y-cy/len*rad*2.2,0,a.h-1),{p,L}=colourAt(ix,iy);
-    add(left+x*scale,top+y*scale,"edge",vivid(p.rgb,L,false),L);}
-  // Hex-grid skin and face fill; face is represented by crisp drone points.
-  const step=sp/scale*.866,stepX=sp/scale;
-  for(let y=0,row=0;y<a.h;y+=step,row++)for(let x=(row%2)*stepX*.5;x<a.w;x+=stepX){
-    const i=Math.floor(y)*a.w+Math.floor(x);if(i<0||i>=a.w*a.h||!a.mask[i])continue;
-    const inFace=insideFace(x,y,face),p=averagePatch(a,x,y,rad);
-    if(!(inFace||p.skinRatio>.5))continue;
-    const L=(.299*p.rgb[0]+.587*p.rgb[1]+.114*p.rgb[2])/255;
-    if(inFace){
-      const local=localBrightness(a,x,y),hsv=hueSat(p.rgb);
-      const lips=(hsv.h<15||hsv.h>335)&&hsv.s>.3;
-      if((p.darkRatio>.30||L<a.faceL*.6||L<local*.8)&&!lips)continue;
+  // Convert the entire uploaded photo into a dense field of coloured drone lights.
+  // The source image is sampled locally; it is never drawn onto the display.
+  const sample=photoCanvas(photo,420),w=sample.w,h=sample.h,px=sample.data.data;
+  const nameH=name?Math.min(H*.06,W*.1):0,gap=name?H*.02:0;
+  const room=horizon-H*(W>H?.14:.11);
+  const scale=Math.min(W*.88/w,(room-nameH-gap)/h);
+  const pw=w*scale,ph=h*scale,left=(W-pw)/2;
+  const spare=room-ph-gap-nameH,top=Math.max(H*.025,W>H?spare-H*.04:spare*.42);
+  const blockH=ph+gap+nameH;
+  const target=8500,step=Math.max(2,Math.sqrt(w*h/target));
+  const sp=Math.max(4.2,step*scale*.9),rad=Math.max(1,Math.round(step*.38));
+  drones=[];
+  for(let y=step*.5;y<h;y+=step){
+    for(let x=step*.5;x<w;x+=step){
+      const ix=Math.min(w-1,Math.round(x)),iy=Math.min(h-1,Math.round(y)),q=(iy*w+ix)*4;
+      const r=px[q],g=px[q+1],b=px[q+2];
+      const lum=(.299*r+.587*g+.114*b)/255;
+      // Lift shadows slightly so facial features remain visible against the night sky.
+      const lift=clamp(Math.pow(lum,.78)*1.12+.035,0,1);
+      const colour=[r,g,b].map(v=>Math.round(clamp(v*(.48+.52*lift)+22*(1-lift),0,255)));
+      drones.push({x:left+x*scale,y:top+y*scale,type:"skin",colour,L:lum,sp,rad,photoX:x,photoY:y});
     }
-    add(left+x*scale,top+y*scale,"skin",vivid(p.rgb,L,false),L,{photoX:x,photoY:y});
   }
-  // A blurred luminance gradient selects hair and clothing contours, never solid fills.
-  const lum=new Float32Array(a.w*a.h);
-  for(let i=0;i<lum.length;i++){const q=i*4;lum[i]=(.299*a.rgba[q]+.587*a.rgba[q+1]+.114*a.rgba[q+2])/255;}
-  const blur=(x,y)=>{let v=0,n=0;for(let yy=-1;yy<=1;yy++)for(let xx=-1;xx<=1;xx++){const X=clamp(x+xx,0,a.w-1),Y=clamp(y+yy,0,a.h-1);v+=lum[Y*a.w+X];n++;}return v/n;};
-  const edges=[];
-  for(let y=2;y<a.h-2;y+=1)for(let x=2;x<a.w-2;x+=1){const i=y*a.w+x;if(!a.mask[i]||a.skin[i]||insideFace(x,y,face))continue;
-    const gx=blur(x+1,y)-blur(x-1,y),gy=blur(x,y+1)-blur(x,y-1),mag=Math.hypot(gx,gy);if(mag>0)edges.push({x,y,mag});}
-  edges.sort((a,b)=>b.mag-a.mag);const cutoff=edges[Math.floor(edges.length*.38)]?.mag||0;
-  for(const e of edges){if(e.mag<cutoff)break;const {p,L}=colourAt(e.x,e.y);add(left+e.x*scale,top+e.y*scale,"line",vivid(p.rgb,L,true),L,{photoX:e.x,photoY:e.y});}
-  // Keep layout information for the globe and subtle breathing animation.
-  portrait.layout={left,top,pw,ph,scale,sp,nameH,gap,blockH,faceScreen:{x:left+face.x*scale,y:top+face.y*scale,w:face.w*scale,h:face.h*scale}};
+  const face={x:w*.18,y:h*.04,w:w*.64,h:h*.66};
+  portrait={w,h,layout:{left,top,pw,ph,scale,sp,nameH,gap,blockH,faceScreen:{x:left+face.x*scale,y:top+face.y*scale,w:face.w*scale,h:face.h*scale}}};
   assignGlobePoints();
   createLaunchSpots();
 }
@@ -475,15 +450,6 @@ function drawSky(){
 function draw(t){
   drawSky();
   drawDrones(t);
-  // During the portrait moment, show the original photo cleanly on top
-  // so the person's real face is not obscured by the drone-point pattern.
-  if(photo&&portrait&&t>=8.3&&t<=19.3){
-    const l=portrait.layout;
-    ctx.save();
-    ctx.globalAlpha=1;
-    ctx.drawImage(photo,l.left,l.top,l.pw,l.ph);
-    ctx.restore();
-  }
   drawFireworks();
   if(skyline)ctx.drawImage(skyline,0,0);
 }
