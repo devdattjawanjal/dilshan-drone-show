@@ -224,39 +224,61 @@ function vivid(rgb,L,isLine){
   return [Math.round(r*v*(isLine?1:1)),Math.round(g*v*(isLine?1:1)),Math.round(b*v*(isLine?1:1))].map((c,i)=>isLine?Math.round(c*.62+255*.3):c);
 }
 function buildPortrait(){
-  // High-resolution, contrast-enhanced full-photo drone mosaic.
+  // Build a person-shaped drone portrait, not a rectangular photo panel.
   const sample=photoCanvas(photo,760),w=sample.w,h=sample.h;
   sample.ctx.save();
-  sample.ctx.clearRect(0,0,w,h);
-  sample.ctx.filter="contrast(1.42) saturate(1.24) brightness(1.035)";
+  sample.ctx.filter="contrast(1.32) saturate(1.18) brightness(1.025)";
   sample.ctx.drawImage(photo,0,0,w,h);
   sample.ctx.restore();
-  const px=sample.ctx.getImageData(0,0,w,h).data;
+  const image=sample.ctx.getImageData(0,0,w,h),px=image.data;
+  // If the uploaded PNG already has a removed background, trust its alpha.
+  let transparent=0;
+  for(let i=3;i<px.length;i+=4)if(px[i]<245)transparent++;
+  let mask;
+  if(transparent>Math.max(20,w*h*.001)){
+    mask=new Uint8Array(w*h);
+    for(let i=0;i<w*h;i++)mask[i]=px[i*4+3]>=100?1:0;
+  }else{
+    // Otherwise use the built-in subject/background segmentation.
+    const cut=analyse(photo);
+    mask=new Uint8Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const sx=Math.min(cut.w-1,Math.floor(x/w*cut.w));
+      const sy=Math.min(cut.h-1,Math.floor(y/h*cut.h));
+      mask[y*w+x]=cut.mask[sy*cut.w+sx];
+    }
+  }
+  // Remove tiny isolated specks so no background dust appears around the person.
   const nameH=name?Math.min(H*.06,W*.1):0,gap=name?H*.02:0;
+  let minX=w,minY=h,maxX=0,maxY=0,count=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask[y*w+x]){
+    minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);count++;
+  }
+  if(!count){mask.fill(1);minX=0;minY=0;maxX=w-1;maxY=h-1;}
+  // Keep the original photo aspect ratio, but centre the actual subject silhouette.
+  const bw=maxX-minX+1,bh=maxY-minY+1;
   const room=horizon-H*(W>H?.14:.11);
-  const scale=Math.min(W*.88/w,(room-nameH-gap)/h);
-  const pw=w*scale,ph=h*scale,left=(W-pw)/2;
-  const spare=room-ph-gap-nameH,top=Math.max(H*.025,W>H?spare-H*.04:spare*.42);
+  const scale=Math.min(W*.82/bw,(room-nameH-gap)/bh);
+  const pw=bw*scale,ph=bh*scale,left=(W-pw)/2-minX*scale;
+  const spare=room-ph-gap-nameH,top=Math.max(H*.025,W>H?spare-H*.04:spare*.42)-minY*scale;
   const blockH=ph+gap+nameH;
-  // More individual lights preserve eyes, hair, facial outline and clothing detail.
-  const target=22000,step=Math.max(1.8,Math.sqrt(w*h/target));
-  const sp=Math.max(3.4,step*scale*.92);
+  const target=26000,step=Math.max(1.5,Math.sqrt(w*h/target));
+  const sp=Math.max(2.8,step*scale*.88);
   drones=[];
   for(let y=step*.5;y<h;y+=step){
     for(let x=step*.5;x<w;x+=step){
-      const ix=Math.min(w-1,Math.round(x)),iy=Math.min(h-1,Math.round(y)),q=(iy*w+ix)*4;
-      let rgb=[px[q],px[q+1],px[q+2]];
+      const ix=Math.min(w-1,Math.round(x)),iy=Math.min(h-1,Math.round(y));
+      if(!mask[iy*w+ix])continue;
+      const q=(iy*w+ix)*4;
+      const rgb=[px[q],px[q+1],px[q+2]];
       const lum=(.299*rgb[0]+.587*rgb[1]+.114*rgb[2])/255;
-      // Keep shadow detail while separating highlights and mid-tones.
       const mean=(rgb[0]+rgb[1]+rgb[2])/3;
-      rgb=rgb.map(v=>Math.round(clamp(128+(v-128)*1.16,0,255)));
-      const sat=1.12;
-      const colour=rgb.map(v=>Math.round(clamp(mean+(v-mean)*sat,0,255)));
-      drones.push({x:left+x*scale,y:top+y*scale,type:"skin",colour,L:lum,sp,rad:Math.max(1.7,sp*.36),photoX:x,photoY:y});
+      const colour=rgb.map(v=>Math.round(clamp(mean+(v-mean)*1.16,0,255)));
+      drones.push({x:left+x*scale,y:top+y*scale,type:"skin",colour,L:lum,sp,rad:Math.max(1.5,sp*.34),photoX:x,photoY:y});
     }
   }
-  const face={x:w*.18,y:h*.04,w:w*.64,h:h*.66};
-  portrait={w,h,layout:{left,top,pw,ph,scale,sp,nameH,gap,blockH,faceScreen:{x:left+face.x*scale,y:top+face.y*scale,w:face.w*scale,h:face.h*scale}}};
+  const face={x:left+minX*scale,y:top+minY*scale,w:bw*scale,h:bh*scale};
+  portrait={w,h,layout:{left,top,pw,ph,scale,sp,nameH,gap,blockH,faceScreen:face}};
   assignGlobePoints();
   createLaunchSpots();
 }
@@ -458,8 +480,6 @@ function drawSky(){
 function draw(t){
   drawSky();
   drawDrones(t);
-  drawFireworks();
-  if(skyline)ctx.drawImage(skyline,0,0);
 }
 function frame(now){
   const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;
