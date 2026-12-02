@@ -463,6 +463,15 @@ function drawSky(){
 }
 function draw(t){
   drawSky();
+  // During the portrait hold, show the complete original photo beneath
+  // the drone points so the person's real features remain recognizable.
+  if(photo&&portrait&&t>=8.3&&t<=19.3){
+    const l=portrait.layout;
+    ctx.save();
+    ctx.globalAlpha=.92;
+    ctx.drawImage(photo,l.left,l.top,l.pw,l.ph);
+    ctx.restore();
+  }
   drawFireworks();
   drawDrones(t);
   if(skyline)ctx.drawImage(skyline,0,0);
