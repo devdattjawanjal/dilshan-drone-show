@@ -426,10 +426,8 @@ function phasePosition(d,t){
   if(t<4){const q=smoother(((t-1.2)/(4-1.2)-stagger)/(1-stagger)),g=globePosition(d,t);return {x:lerp(d.launch.x,g.x,q),y:lerp(d.launch.y,g.y,q),alpha:1,brightness:lerp(.6,g.brightness,q)};}
   if(t<4.8)return {...globePosition(d,t),alpha:1};
   if(t<8.3){const q=smoother(((t-4.8)/3.5-stagger)/(1-stagger)),g=globePosition(d,t);return {x:lerp(g.x,d.x,q),y:lerp(g.y,d.y,q),alpha:1,brightness:lerp(g.brightness,1,q)};}
-  if(t<19.3)return {x:d.x,y:d.y,alpha:1,brightness:1};
-  if(t<22.8){const q=smoother(((t-19.3)/3.5-stagger)/(1-stagger)),g=globePosition(d,t);return {x:lerp(d.x,g.x,q),y:lerp(d.y,g.y,q),alpha:1,brightness:lerp(1,g.brightness,q)};}
-  if(t<26.2){const q=smoother(((t-22.8)/3.4-stagger)/(1-stagger));return {x:lerp(globePosition(d,t).x,d.launch.x,q),y:lerp(globePosition(d,t).y,d.launch.y,q),alpha:1,brightness:1-q};}
-  return {...d.launch,alpha:1-smooth((t-26.2)/.8),brightness:.4};
+  // Hold the finished portrait on screen; do not send the drones away.
+  return {x:d.x,y:d.y,alpha:1,brightness:1};
 }
 function aliveOffset(d,t){
   if(t<8.3||t>19.3)return {x:0,y:0,scale:1};
@@ -480,7 +478,7 @@ function draw(t){
 }
 function frame(now){
   const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;
-  showTime=((now-startTime)/1000)%27;
+  showTime=(now-startTime)/1000;
   updateFireworks(dt,showTime);
   draw(showTime);
   requestAnimationFrame(frame);
