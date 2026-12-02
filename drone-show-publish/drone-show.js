@@ -180,15 +180,7 @@ function analyse(im,crop=null,secondPass=false){
   }else{
     face={x:w*.28,y:h*.08,w:w*.44,h:h*.58,cx:w*.5,cy:h*.37};
   }
-  // Re-crop a small person once, using the original image.
-  if(!secondPass&&(face.h<h*.24||face.w<w*.26)){
-    const scaleX=im.width/w,scaleY=im.height/h;
-    const fw=face.w*scaleX,fh=face.h*scaleY;
-    const cw=Math.min(im.width,fw*3.6),ch=Math.min(im.height,fh*3.3);
-    const cx=face.cx*scaleX,cy=face.cy*scaleY;
-    const crop2={x:clamp(cx-cw/2,0,im.width-cw),y:clamp(cy-fh*.75,0,im.height-ch),w:cw,h:ch};
-    return analyse(im,crop2,true);
-  }
+  // Keep the original full frame: never zoom in on the face or crop away the body.
   // Exposure normalization inside the detected subject.
   const lums=[];for(let i=0;i<w*h;i++)if(mask[i]){const q=i*4;lums.push(.299*px[q]+.587*px[q+1]+.114*px[q+2]);}
   const lo=percentile(lums,.02),hi=percentile(lums,.985),faceLums=[];
@@ -226,13 +218,15 @@ function vivid(rgb,L,isLine){
 function buildPortrait(){
   const a=analyse(photo);portrait=a;drones=[];
   const nameH=name?Math.min(H*.06,W*.1):0,gap=name?H*.02:0,room=horizon-H*(W>H?.14:.11);
-  const skinArea=a.mask.reduce((s,v,i)=>s+(v&&(a.skin[i]||insideFace(i%a.w,Math.floor(i/a.w),a.face))?1:0),0);
+  // Use the entire detected person silhouette when sizing the drone grid.
+  const skinArea=a.mask.reduce((s,v)=>s+v,0);
   const scale=Math.min(W*.9/a.w,(room-nameH-gap)/a.h);
   const pw=a.w*scale,ph=a.h*scale;
   let spare=room-ph-gap-nameH,top=W>H?spare-H*.04:spare*.45;top=Math.max(H*.025,top);
   const left=(W-pw)/2, fontH=nameH, blockH=ph+gap+fontH;
   const face=a.face;
-  const sp=Math.max(5,Math.sqrt(Math.max(1,skinArea*scale*scale)/(2400*.62*clamp(pw/900,.6,1))));
+  // A denser grid preserves facial features, hair, clothing and the full-body outline.
+  const sp=Math.max(5,Math.sqrt(Math.max(1,skinArea*scale*scale)/(8000*.62*clamp(pw/900,.6,1))));
   const rad=Math.max(1,Math.round(sp/scale*.4));
   const spatial=new Map(),cell=sp*.62;
   const add=(x,y,type,colour,L=1,extra={})=>{
@@ -254,7 +248,7 @@ function buildPortrait(){
   for(let y=0,row=0;y<a.h;y+=step,row++)for(let x=(row%2)*stepX*.5;x<a.w;x+=stepX){
     const i=Math.floor(y)*a.w+Math.floor(x);if(i<0||i>=a.w*a.h||!a.mask[i])continue;
     const inFace=insideFace(x,y,face),p=averagePatch(a,x,y,rad);
-    if(!(inFace||p.skinRatio>.5))continue;
+    // Sample every point inside the person mask, not only skin pixels.
     const L=(.299*p.rgb[0]+.587*p.rgb[1]+.114*p.rgb[2])/255;
     if(inFace){
       const local=localBrightness(a,x,y),hsv=hueSat(p.rgb);
