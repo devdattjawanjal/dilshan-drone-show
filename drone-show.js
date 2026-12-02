@@ -224,27 +224,35 @@ function vivid(rgb,L,isLine){
   return [Math.round(r*v*(isLine?1:1)),Math.round(g*v*(isLine?1:1)),Math.round(b*v*(isLine?1:1))].map((c,i)=>isLine?Math.round(c*.62+255*.3):c);
 }
 function buildPortrait(){
-  // Convert the entire uploaded photo into a dense field of coloured drone lights.
-  // The source image is sampled locally; it is never drawn onto the display.
-  const sample=photoCanvas(photo,420),w=sample.w,h=sample.h,px=sample.data.data;
+  // High-resolution, contrast-enhanced full-photo drone mosaic.
+  const sample=photoCanvas(photo,760),w=sample.w,h=sample.h;
+  sample.ctx.save();
+  sample.ctx.clearRect(0,0,w,h);
+  sample.ctx.filter="contrast(1.42) saturate(1.24) brightness(1.035)";
+  sample.ctx.drawImage(photo,0,0,w,h);
+  sample.ctx.restore();
+  const px=sample.ctx.getImageData(0,0,w,h).data;
   const nameH=name?Math.min(H*.06,W*.1):0,gap=name?H*.02:0;
   const room=horizon-H*(W>H?.14:.11);
   const scale=Math.min(W*.88/w,(room-nameH-gap)/h);
   const pw=w*scale,ph=h*scale,left=(W-pw)/2;
   const spare=room-ph-gap-nameH,top=Math.max(H*.025,W>H?spare-H*.04:spare*.42);
   const blockH=ph+gap+nameH;
-  const target=8500,step=Math.max(2,Math.sqrt(w*h/target));
-  const sp=Math.max(4.2,step*scale*.9),rad=Math.max(1,Math.round(step*.38));
+  // More individual lights preserve eyes, hair, facial outline and clothing detail.
+  const target=22000,step=Math.max(1.8,Math.sqrt(w*h/target));
+  const sp=Math.max(3.4,step*scale*.92);
   drones=[];
   for(let y=step*.5;y<h;y+=step){
     for(let x=step*.5;x<w;x+=step){
       const ix=Math.min(w-1,Math.round(x)),iy=Math.min(h-1,Math.round(y)),q=(iy*w+ix)*4;
-      const r=px[q],g=px[q+1],b=px[q+2];
-      const lum=(.299*r+.587*g+.114*b)/255;
-      // Lift shadows slightly so facial features remain visible against the night sky.
-      const lift=clamp(Math.pow(lum,.78)*1.12+.035,0,1);
-      const colour=[r,g,b].map(v=>Math.round(clamp(v*(.48+.52*lift)+22*(1-lift),0,255)));
-      drones.push({x:left+x*scale,y:top+y*scale,type:"skin",colour,L:lum,sp,rad,photoX:x,photoY:y});
+      let rgb=[px[q],px[q+1],px[q+2]];
+      const lum=(.299*rgb[0]+.587*rgb[1]+.114*rgb[2])/255;
+      // Keep shadow detail while separating highlights and mid-tones.
+      const mean=(rgb[0]+rgb[1]+rgb[2])/3;
+      rgb=rgb.map(v=>Math.round(clamp(128+(v-128)*1.16,0,255)));
+      const sat=1.12;
+      const colour=rgb.map(v=>Math.round(clamp(mean+(v-mean)*sat,0,255)));
+      drones.push({x:left+x*scale,y:top+y*scale,type:"skin",colour,L:lum,sp,rad:Math.max(1.7,sp*.36),photoX:x,photoY:y});
     }
   }
   const face={x:w*.18,y:h*.04,w:w*.64,h:h*.66};
@@ -438,7 +446,7 @@ function drawDrones(t){
         if(blink>0&&Math.abs(d.x-(face.x+face.w*.5))<face.w*.5)alpha*=1-blink*.9;
       }
     }
-    const r=Math.max(1.4,d.sp*.2),fade=clamp((l.top+l.ph*.985-(d.y-l.top))/(l.ph*.2),0,1);
+    const r=d.rad||Math.max(1.7,d.sp*.36),fade=clamp((l.top+l.ph*.985-(d.y-l.top))/(l.ph*.2),0,1);
     if(d.type!=="name")alpha*=.12+.88*smooth(fade);
     drawDot(x,y,d.colour,r,alpha*p.brightness);
   }
