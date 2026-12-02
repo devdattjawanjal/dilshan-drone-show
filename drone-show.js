@@ -71,9 +71,10 @@ async function setPhoto(src){
     controls.classList.add("visible");
   }catch(e){console.warn("Could not load that photo.",e);}
 }
-function photoCanvas(im, maxWidth=360, crop=null){
-  const ratio=Math.min(1,maxWidth/im.width);
+function photoCanvas(im, maxWidth=360, crop=null, maxHeight=1000){
   const sw=crop?crop.w:im.width, sh=crop?crop.h:im.height;
+  // Limit both dimensions so unusually tall/high-resolution uploads remain manageable.
+  const ratio=Math.min(1,maxWidth/sw,maxHeight/sh);
   const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(sw*ratio));c.height=Math.max(1,Math.round(sh*ratio));
   const g=c.getContext("2d",{willReadFrequently:true});
   if(crop)g.drawImage(im,crop.x,crop.y,crop.w,crop.h,0,0,c.width,c.height);
@@ -180,15 +181,7 @@ function analyse(im,crop=null,secondPass=false){
   }else{
     face={x:w*.28,y:h*.08,w:w*.44,h:h*.58,cx:w*.5,cy:h*.37};
   }
-  // Re-crop a small person once, using the original image.
-  if(!secondPass&&(face.h<h*.24||face.w<w*.26)){
-    const scaleX=im.width/w,scaleY=im.height/h;
-    const fw=face.w*scaleX,fh=face.h*scaleY;
-    const cw=Math.min(im.width,fw*3.6),ch=Math.min(im.height,fh*3.3);
-    const cx=face.cx*scaleX,cy=face.cy*scaleY;
-    const crop2={x:clamp(cx-cw/2,0,im.width-cw),y:clamp(cy-fh*.75,0,im.height-ch),w:cw,h:ch};
-    return analyse(im,crop2,true);
-  }
+  // Keep analysis in the original full-image coordinates; never zoom into a face crop.
   // Exposure normalization inside the detected subject.
   const lums=[];for(let i=0;i<w*h;i++)if(mask[i]){const q=i*4;lums.push(.299*px[q]+.587*px[q+1]+.114*px[q+2]);}
   const lo=percentile(lums,.02),hi=percentile(lums,.985),faceLums=[];
