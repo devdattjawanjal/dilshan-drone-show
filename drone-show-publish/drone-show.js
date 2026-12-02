@@ -130,15 +130,10 @@ function analyse(im,crop=null,secondPass=false){
     }if(blob.length>largest.length)largest=blob;
   }
   const ratio=largest.length/(w*h),fallback=ratio<.05||ratio>.92;
+  // Preserve the complete uploaded photograph. Subject-only segmentation was
+  // cutting off hair, shoulders and clothing on some portraits.
   const mask=new Uint8Array(w*h);
-  if(!fallback)for(const i of largest)mask[i]=1;
-  else{
-    // Soft head-and-shoulders fallback when background separation is unreliable.
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const dx=(x-w*.5)/(w*.37),dy=(y-h*.39)/(h*.53);
-      if(dx*dx+dy*dy<1&&y<h*.99)mask[y*w+x]=1;
-    }
-  }
+  for(let i=0;i<w*h;i++)mask[i]=px[i*4+3]>=128?1:0;
   // Detect skin using the requested YCbCr test.
   const skin=new Uint8Array(w*h),skinBright=[],allBright=[],upperBright=[];
   let chroma=0;
